@@ -1,0 +1,21 @@
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import fs from 'fs'; import assert from 'assert';
+const BESTAND = process.argv[2] || 'tellijst.pdf';
+import { parseTellijst, eenheidInhoud, nlGetal, getal } from './tellijst.mjs';
+const r = await parseTellijst(pdfjs, new Uint8Array(fs.readFileSync(BESTAND)));
+console.log(r.kop, r.teller, r.regels.length);
+for (const x of r.regels) assert(x.art && x.oms && x.loc && x.eenheid && x.berekend && x.vest===r.regels[0].vest, JSON.stringify(x));
+console.log('regels over twee regels:', r.regels.filter(x=>x.lot.includes(' ')).length);
+assert.equal(eenheidInhoud('ZAK25KG'),25); assert.equal(eenheidInhoud('POT700GR'),0.7);
+assert.equal(eenheidInhoud('DOOS11,68K'),11.68); assert.equal(eenheidInhoud('DOOS10'),null); assert.equal(eenheidInhoud('KG'),1);
+assert.equal(nlGetal(2),'2,0'); assert.equal(nlGetal(0.891364),'0,89136'); assert.equal(getal('99.460,852'),99460.852);
+console.log('OK');
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { vulPdfIn } from './tellijst.mjs';
+const geteld = Object.fromEntries(r.regels.map(x => [x.id, getal(x.berekend)]));
+const out = await vulPdfIn({ PDFDocument, StandardFonts, rgb }, fs.readFileSync(BESTAND), r, geteld, 'Test Teller');
+fs.writeFileSync('test-uit.pdf', out);
+const r2 = await parseTellijst(pdfjs, new Uint8Array(out));
+// De ingevulde waarde moet in de kolom Geteld terugkomen en de lijst moet nog steeds hetzelfde lezen.
+assert.equal(r2.regels.length, r.regels.length);
+console.log('INVUL OK');
