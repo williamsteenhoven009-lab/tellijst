@@ -5,4 +5,4 @@ cd "$(dirname "$0")"
 rm -rf dist && mkdir -p dist/lib
 cp index.html app.mjs tellijst.mjs sw.js manifest.json icoon-192.png icoon-512.png dist/
 cp lib/*.mjs lib/*.js dist/lib/
-npx --yes wrangler@4 pages deploy dist --project-name tellijst --branch main --commit-dirty=true
+npx --yes wrangler@4 pages deploy --project-name tellijst --branch main --commit-dirty=true

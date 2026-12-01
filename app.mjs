@@ -18,10 +18,112 @@ $('naam').value = opslag.lees('naam', '');
 $('naam').addEventListener('input', () => opslag.schrijf('naam', $('naam').value.trim()));
 
 const oud = opslag.lees('sessie', null);
+
+// --- koppeling met de server (alleen op de Cloudflare-versie; op andere adressen werkt de app los per apparaat) ---
+let server = !!oud?.id;
+const wachtrij = new Set(opslag.lees('wachtrij', []));  // regels die nog naar de server moeten (bijv. geen bereik)
+async function api(pad, opties = {}) {
+  const r = await fetch('api/' + pad, { ...opties, headers: { 'content-type': 'application/json' }, cache: 'no-store' });
+  const data = await r.json().catch(() => null);
+  if (!r.ok || !data) throw new Error(data?.fout || 'server niet bereikbaar');
+  return data;
+}
+async function toonServerLijsten() {
+  let lijsten;
+  try { lijsten = await api('lijsten'); } catch { return; }  // geen server: lokale modus
+  server = true;
+  $('verder').classList.add('verborgen');
+  const box = $('lijsten');
+  box.innerHTML = lijsten.length ? '<h2 class="loc">Lijsten in de app</h2>' : '';
+  for (const l of lijsten) {
+    const b = document.createElement('button');
+    b.className = 'knop licht';
+    b.textContent = `${l.bestand.replace(/\.pdf$/i, '')} · ${l.vest} · ${l.geteld}/${l.aantal} geteld`;
+    b.onclick = () => openServerLijst(l.id);
+    box.append(b);
+  }
+}
+async function openServerLijst(id) {
+  $('fout').textContent = 'Lijst ophalen…';
+  try {
+    const d = await api('lijsten/' + encodeURIComponent(id));
+    const telling = {};
+    for (const [regel, t] of Object.entries(d.telling)) if (!leeg(t)) telling[regel] = t;
+    // Wat op dit apparaat nog niet verstuurd was, gaat voor.
+    if (oud?.id === id) for (const regel of wachtrij) { if (oud.telling[regel]) telling[regel] = oud.telling[regel]; else delete telling[regel]; }
+    else wachtrij.clear();
+    sessie = { id, bestand: d.bestand, pdf: d.pdf, lijst: d.lijst, telling, sinds: d.tijd };
+    inhoud = d.inhoud;
+    bewaarLokaal();
+  } catch (e) {
+    if (oud?.id !== id) { $('fout').textContent = 'Kon de lijst niet ophalen: ' + e.message; return; }
+    sessie = oud;  // geen bereik: verder met de kopie op dit apparaat
+  }
+  $('fout').textContent = '';
+  toonLijst();
+  synchroniseer();
+}
+const leeg = t => !t || (!t.klopt && (t.n ?? '') === '' && (t.los ?? '') === '');
+function bewaarLokaal() { opslag.schrijf('sessie', sessie); opslag.schrijf('wachtrij', [...wachtrij]); }
+function markeer(id) {
+  if (!server || !sessie.id) return;
+  wachtrij.add(String(id));
+  bewaarLokaal();
+  clearTimeout(markeer.t);
+  markeer.t = setTimeout(synchroniseer, 500);
+}
+let bezig = false;
+async function synchroniseer() {
+  if (!server || !sessie?.id || bezig) return;
+  bezig = true;
+  try {
+    if (wachtrij.size) {
+      const verstuurd = [...wachtrij].map(id => [id, JSON.stringify(sessie.telling[id] || null)]);
+      const rijen = verstuurd.map(([id]) => { const t = sessie.telling[id] || {}; return { regel: Number(id), n: t.n || '', los: t.los || '', klopt: !!t.klopt }; });
+      await api(`lijsten/${encodeURIComponent(sessie.id)}/telling`, { method: 'PUT', body: JSON.stringify({ rijen }) });
+      // Alleen uit de wachtrij als er intussen niet opnieuw is getypt.
+      for (const [id, s] of verstuurd) if (JSON.stringify(sessie.telling[id] || null) === s) wachtrij.delete(id);
+    }
+    // 5 s overlap, zodat een wijziging die net tijdens het ophalen binnenkwam niet gemist wordt.
+    const d = await api(`lijsten/${encodeURIComponent(sessie.id)}/telling?sinds=${sessie.sinds - 5000}`);
+    const veranderd = [];
+    for (const [regel, t] of Object.entries(d.telling)) {
+      if (wachtrij.has(regel)) continue;
+      const nu = sessie.telling[regel];
+      const anders = leeg(t) ? !leeg(nu) : (nu?.n !== t.n || nu?.los !== t.los || !!nu?.klopt !== t.klopt);
+      if (anders) {
+        if (leeg(t)) delete sessie.telling[regel]; else sessie.telling[regel] = t;
+        veranderd.push(Number(regel));
+      }
+    }
+    sessie.sinds = d.tijd;
+    const inhoudAnders = JSON.stringify(d.inhoud) !== JSON.stringify(inhoud);
+    inhoud = d.inhoud;
+    bewaarLokaal();
+    if (inhoudAnders) tekenLijst(); else for (const id of veranderd) vervangKaart(id);
+    status(true);
+  } catch {
+    status(false);
+  } finally { bezig = false; }
+}
+function vervangKaart(id) {
+  const oudeKaart = document.querySelector(`.kaart[data-id="${id}"]`);
+  if (oudeKaart && !oudeKaart.contains(document.activeElement)) oudeKaart.replaceWith(kaart(sessie.lijst.regels[id]));
+  voortgang();
+}
+function status(ok) {
+  const s = $('status');
+  if (!server || !sessie?.id) { s.textContent = ''; return; }
+  s.textContent = ok ? '● gekoppeld' : `○ offline${wachtrij.size ? ' · ' + wachtrij.size + ' wacht' : ''}`;
+  s.title = ok ? 'Wijzigingen worden gedeeld met je andere apparaten' : 'Geen verbinding; wordt verstuurd zodra er weer bereik is';
+}
+setInterval(synchroniseer, 4000);
+toonServerLijsten();
+
 if (oud) {
   $('verder').textContent = `Verder tellen: ${oud.bestand}`;
   $('verder').classList.remove('verborgen');
-  $('verder').onclick = () => { sessie = oud; toonLijst(); };
+  $('verder').onclick = () => oud.id ? openServerLijst(oud.id) : (sessie = oud, toonLijst());
 }
 
 $('bestand').addEventListener('change', async e => {
@@ -32,6 +134,11 @@ $('bestand').addEventListener('change', async e => {
   try {
     const bytes = new Uint8Array(await f.arrayBuffer());
     const lijst = await parseTellijst(pdfjs, bytes.slice());
+    if (server) {
+      $('fout').textContent = 'Lijst opslaan…';
+      const { id } = await api('lijsten', { method: 'POST', body: JSON.stringify({ bestand: f.name, pdf: naarB64(bytes), lijst }) });
+      return openServerLijst(id);
+    }
     if (oud && oud.bestand === f.name && Object.keys(oud.telling).length &&
         confirm('Je was deze lijst al aan het tellen. Doorgaan waar je was?')) {
       sessie = oud;
@@ -107,6 +214,7 @@ function kaart(r) {
   const { uw, inh, soort } = info(r);
   const k = document.createElement('div');
   k.className = 'kaart';
+  k.dataset.id = r.id;
   const t = sessie.telling[r.id] || { n: '', los: '' };
   const ber = getal(r.berekend);
   const pakNaam = r.eenheid.replace(/[\d,]+.*$/, '').toLowerCase() || 'stuk';
@@ -129,6 +237,7 @@ function kaart(r) {
       if (losVeld) losVeld.value = '';
     }
     opslag.schrijf('sessie', sessie);
+    markeer(r.id);
     werkBij();
   };
 
@@ -165,6 +274,8 @@ function kaart(r) {
         else if (g > 0) inhoud[r.art] = g;
         else return alert('Vul een getal groter dan 0 in.');
         opslag.schrijf('inhoud', inhoud);
+        if (server && sessie.id) api('inhoud', { method: 'PUT', body: JSON.stringify({ vest: r.vest, art: r.art, kg: inhoud[r.art] ?? null }) })
+          .catch(e => alert('Inhoud is niet gedeeld met je andere apparaten: ' + e.message));
         tekenLijst();
       };
       invoer.append(ed);
@@ -185,6 +296,7 @@ function kaart(r) {
     sessie.telling[r.id] = { n: nVeld ? nVeld.value.trim() : '', los: losVeld ? losVeld.value.trim() : '' };
     if (sessie.telling[r.id].n === '' && sessie.telling[r.id].los === '') delete sessie.telling[r.id];
     opslag.schrijf('sessie', sessie);
+    markeer(r.id);
     werkBij();
   }
   function werkBij() {

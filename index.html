@@ -31,6 +31,8 @@
   .kopregel { display:flex; align-items:center; gap:10px; }
   .kopregel b { flex:1; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .kopregel button { background:transparent; border:1px solid #ffffff80; color:#fff; border-radius:8px; padding:5px 10px; font-size:14px; }
+  .status { font-size:12px; opacity:.85; white-space:nowrap; }
+  #lijsten .knop { font-size:15px; font-weight:600; }
   .balk { height:6px; background:#ffffff40; border-radius:3px; margin:8px 0; overflow:hidden; }
   .balk div { height:100%; background:#fff; width:0; transition:width .2s; }
   .filters { display:flex; gap:6px; }
@@ -79,11 +81,12 @@
   <input id="bestand" type="file" accept="application/pdf,.pdf" class="verborgen">
   <button id="verder" class="knop licht verborgen"></button>
   <div id="fout" role="alert"></div>
+  <div id="lijsten"></div>
 </section>
 
 <section id="tellen" class="verborgen">
   <header>
-    <div class="kopregel"><b id="titel"></b><button id="terug">Andere lijst</button></div>
+    <div class="kopregel"><b id="titel"></b><span id="status" class="status"></span><button id="terug">Andere lijst</button></div>
     <div class="balk"><div id="voortgang"></div></div>
     <div class="filters">
       <input id="zoek" type="search" placeholder="Zoek product, artikel of lot" aria-label="Zoeken">

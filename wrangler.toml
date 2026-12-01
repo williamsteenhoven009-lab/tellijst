@@ -1,0 +1,8 @@
+name = "tellijst"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tellijst"
+database_id = "nog-in-te-vullen"
