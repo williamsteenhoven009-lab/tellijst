@@ -270,4 +270,4 @@ function vanB64(b64) { return Uint8Array.from(atob(b64), c => c.charCodeAt(0)); 
 function nlKort(n) { return (Math.round(n * 100) / 100).toLocaleString('nl-NL', { maximumFractionDigits: 2 }); }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
