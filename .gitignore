@@ -2,3 +2,4 @@ node_modules/
 *.pdf
 dist/
 .wrangler/
+testdata.sqlite*

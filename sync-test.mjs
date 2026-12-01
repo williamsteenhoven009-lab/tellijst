@@ -1,36 +1,10 @@
 // Test de koppeling: een "desktop" en een "telefoon" openen dezelfde lijst en zien elkaars invoer.
 // Draait de echte API-code (functions/api) met een SQLite-database in plaats van Cloudflare D1.
 // Gebruik: node sync-test.mjs <map voor schermafbeeldingen> <tellijst.pdf>
-import http from 'http'; import fs from 'fs'; import path from 'path';
-import { DatabaseSync } from 'node:sqlite';
+import fs from 'fs';
 import { chromium } from 'playwright-core';
-import { onRequest } from './functions/api/[[pad]].js';
-
-const sql = new DatabaseSync(':memory:');
-sql.exec(fs.readFileSync('schema.sql', 'utf8'));
-// Kleine nabootsing van de D1-interface die de API gebruikt.
-const stmt = (q, args = []) => ({
-  q, args,
-  bind: (...a) => stmt(q, a),
-  first: async () => sql.prepare(q.replace(/\?(\d+)/g, '?$1')).get(...args) ?? null,
-  all: async () => ({ results: sql.prepare(q).all(...args) }),
-  run: async () => sql.prepare(q).run(...args),
-});
-const DB = { prepare: q => stmt(q), batch: async list => { for (const s of list) sql.prepare(s.q).run(...s.args); } };
-const env = { DB, LOKAAL_TESTEN: '1' };
-
-const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png' };
-const srv = http.createServer(async (q, s) => {
-  if (q.url.startsWith('/api/')) {
-    const body = await new Promise(r => { let d = ''; q.on('data', c => d += c); q.on('end', () => r(d)); });
-    const url = 'http://x' + q.url;
-    const pad = new URL(url).pathname.slice(5).split('/').map(decodeURIComponent);
-    const res = await onRequest({ request: new Request(url, { method: q.method, body: ['GET', 'HEAD'].includes(q.method) ? undefined : body, headers: q.headers }), env, params: { pad } });
-    s.writeHead(res.status, { 'content-type': 'application/json' }); s.end(await res.text()); return;
-  }
-  const f = '.' + decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html');
-  fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); s.end(); } else { s.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); s.end(d); } });
-}).listen(8766);
+import { start } from './testserver.mjs';
+const srv = start(8766);
 
 const [out, BESTAND] = [process.argv[2], process.argv[3] || 'tellijst.pdf'];
 const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
