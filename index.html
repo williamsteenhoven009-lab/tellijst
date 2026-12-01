@@ -45,6 +45,10 @@
   .naam { font-weight:650; }
   .meta { font-size:13px; color:var(--grijs); margin-top:2px; }
   .systeem { font-size:13px; margin-top:4px; }
+  .systeemrij { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; }
+  .systeemrij .systeem { margin:0; min-width:0; }
+  .klopt { flex:none; min-height:44px; padding:0 14px; border:2px solid var(--groen); border-radius:10px; background:#fff; color:var(--groen); font-weight:650; font-size:15px; }
+  .klopt.aan { background:var(--groen); color:#fff; font-size:13px; }
   .invoer { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
   .stepper { display:flex; align-items:center; }
   .stepper button { width:46px; height:46px; border:1px solid var(--rand); background:#f2f2ee; font-size:24px; line-height:1; }

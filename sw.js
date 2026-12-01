@@ -1,5 +1,5 @@
 // Bewaart de app op de telefoon, zodat hij ook zonder bereik (magazijn) opent. Nieuwe versie: verhoog het nummer.
-const CACHE = 'tellijst-v2';
+const CACHE = 'tellijst-v3';
 const BESTANDEN = ['./', 'index.html', 'app.mjs', 'tellijst.mjs', 'manifest.json', 'icoon-192.png',
   'lib/pdf.min.mjs', 'lib/pdf.worker.min.mjs', 'lib/pdf-lib.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(BESTANDEN)).then(() => self.skipWaiting())));

@@ -59,6 +59,7 @@ function info(r) {
 }
 function uitkomst(r) {
   const t = sessie.telling[r.id];
+  if (t?.klopt) return getal(r.berekend);  // afgevinkt: systeemaantal overnemen
   if (!t || (t.n === '' && t.los === '')) return null;
   const n = getal(t.n || 0), los = getal(t.los || 0);
   if (isNaN(n) || isNaN(los)) return NaN;
@@ -113,12 +114,23 @@ function kaart(r) {
   k.innerHTML = `
     <div class="naam"></div>
     <div class="meta"></div>
-    <div class="systeem klein">Systeem: <b>${esc(r.berekend)}</b> ${esc(r.eenheid)}${sys}</div>
+    <div class="systeemrij"><div class="systeem klein">Systeem: <b>${esc(r.berekend)}</b> ${esc(r.eenheid)}${sys}</div><button class="klopt" type="button">✓ Klopt</button></div>
     <div class="invoer"></div>
     <div class="uitkomst" aria-live="polite"></div>`;
   k.querySelector('.naam').textContent = r.oms;
   k.querySelector('.meta').textContent = `${r.art} · lot ${r.lot}${r.tht ? ' · THT ' + r.tht : ''}`;
   const invoer = k.querySelector('.invoer');
+  const klopt = k.querySelector('.klopt');
+  klopt.onclick = () => {
+    if (sessie.telling[r.id]?.klopt) delete sessie.telling[r.id];
+    else {
+      sessie.telling[r.id] = { n: '', los: '', klopt: true };
+      if (nVeld) nVeld.value = '';
+      if (losVeld) losVeld.value = '';
+    }
+    opslag.schrijf('sessie', sessie);
+    werkBij();
+  };
 
   const veld = (cls, waarde, label) => {
     const i = document.createElement('input');
@@ -178,13 +190,18 @@ function kaart(r) {
   function werkBij() {
     const v = uitkomst(r);
     const u = k.querySelector('.uitkomst');
+    const af = !!sessie.telling[r.id]?.klopt;
+    klopt.classList.toggle('aan', af);
+    klopt.setAttribute('aria-pressed', af);
+    klopt.textContent = af ? '✓ Afgevinkt' : '✓ Klopt';
+    klopt.title = af ? 'Tik nog eens om ongedaan te maken' : 'Aantal klopt met het systeem';
     k.classList.toggle('gedaan', v != null && !isNaN(v) && !afwijking(r, v));
     k.classList.toggle('afwijking', v != null && (isNaN(v) || afwijking(r, v)));
     if (v == null) { u.textContent = ''; u.className = 'uitkomst'; }
     else if (isNaN(v)) { u.textContent = 'Geen geldig getal'; u.className = 'uitkomst let'; }
     else {
       const kg = soort === 'pak' ? ` (${nlKort(v * uw)} kg)` : '';
-      u.textContent = `Geteld: ${nlGetal(v)} ${r.eenheid}${kg}` + (afwijking(r, v) ? ` · verschil ${nlKort(v - ber)}` : ' ✓');
+      u.textContent = (sessie.telling[r.id]?.klopt ? 'Afgevinkt: ' : 'Geteld: ') + `${nlGetal(v)} ${r.eenheid}${kg}` + (afwijking(r, v) ? ` · verschil ${nlKort(v - ber)}` : ' ✓');
       u.className = 'uitkomst ' + (afwijking(r, v) ? 'let' : 'ok');
     }
     voortgang();

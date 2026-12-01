@@ -23,11 +23,20 @@ await k(4).locator('button[aria-label="Een meer"]').click(); await k(4).locator(
 const pak = () => p.locator('.kaart').filter({ has: p.locator('button.inhoud') }).nth(2);
 await pak().locator('button.inhoud').click();
 await pak().locator('input').first().fill('3');
+// afvinken: derde regel neemt systeemaantal over
+const ber3 = (await k(2).locator('.systeem b').textContent()).trim();
+await k(2).locator('.klopt').click();
+await k(2).scrollIntoViewIfNeeded();
 await p.screenshot({ path: out + '/app-boven.png' });
 await pak().scrollIntoViewIfNeeded();
 await p.screenshot({ path: out + '/app-inhoud.png' });
 const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#versturen')]);
 await dl.saveAs(out + '/uit.pdf');
+const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+const d = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(out + '/uit.pdf')) }).promise;
+const tekst = (await (await d.getPage(1)).getTextContent()).items.map(i => i.str);
+if (tekst.filter(s => s === ber3).length !== 2) throw new Error('afgevinkte waarde ' + ber3 + ' niet in kolom Geteld');
+console.log('afvinken OK', ber3);
 // Render pagina 1 van het resultaat
 const p2 = await b.newPage({ viewport: { width: 1300, height: 900 } });
 await p2.goto('http://localhost:8765/index.html');
